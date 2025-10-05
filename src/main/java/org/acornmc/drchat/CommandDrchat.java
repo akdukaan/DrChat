@@ -13,6 +13,10 @@ import java.util.List;
 public class CommandDrchat implements TabExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        if (args.length == 0) {
+            Util.send(sender, "DrChat freeze|reload");
+            return true;
+        }
         if (args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("drchat.reload")) {
                 Util.send(sender, Lang.COMMAND_NO_PERMISSION);
@@ -32,7 +36,9 @@ public class CommandDrchat implements TabExecutor {
             Util.sendFreezeStatus(sender);
             return true;
         }
-        return false;
+
+        Util.send(sender, "DrChat freeze|reload");
+        return true;
     }
 
     @Override

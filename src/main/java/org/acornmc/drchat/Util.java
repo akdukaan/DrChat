@@ -4,12 +4,13 @@ import github.scarsz.discordsrv.DiscordSRV;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.Member;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.Message;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.User;
+import github.scarsz.discordsrv.dependencies.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import github.scarsz.discordsrv.objects.managers.AccountLinkManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.md_5.bungee.api.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -66,7 +67,9 @@ public class Util {
      */
     public static void send(CommandSender recipient, String message) {
         if (recipient != null) {
-            for (String part : colorize(message).split("\n")) {
+            github.scarsz.discordsrv.dependencies.kyori.adventure.text.Component component = github.scarsz.discordsrv.dependencies.kyori.adventure.text.Component.text(message);
+            String plainMessage = PlainTextComponentSerializer.plainText().serialize(component);
+            for (String part : colorize(plainMessage).split("\n")) {
                 recipient.sendMessage(part);
             }
         }
@@ -157,14 +160,13 @@ public class Util {
     }
 
     public static void notifyCancelled(String author, String message) {
-        Bukkit.broadcast(Util.componentOf(colorize("&7" + author + "'s message was cancelled")), "drchat.notify");
-        Bukkit.broadcast(Util.componentOf(colorize("&7Original: " + message)), "drchat.notify");
         log("&7" + author + "'s message was cancelled");
-        log("&7Original: " + message);
+        log("&7Original: " + legacyOf(Component.text(message)));
     }
 
     public static void notifyModified(String author, String message) {
-        Bukkit.broadcast(Util.componentOf(colorize("&7" + author + "'s message was modified")), "drchat.notify");
+        log(("&7" + author + "'s message was modified"));
+        log("&7Original: " + legacyOf(Component.text(message)));
     }
 
     public static void sendStaffchatDiscordToMC(Member member, String message, List<Message.Attachment> attachments) {

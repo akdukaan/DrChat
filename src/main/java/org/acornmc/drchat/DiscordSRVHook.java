@@ -8,7 +8,10 @@ import github.scarsz.discordsrv.dependencies.jda.api.entities.Message;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.Role;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.TextChannel;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.User;
+
 import org.bukkit.OfflinePlayer;
+
+import github.scarsz.discordsrv.dependencies.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.List;
 
@@ -50,7 +53,7 @@ public class DiscordSRVHook {
         }
 
         // Split the message into parts
-        String eventMessage = event.getProcessedMessage();
+        String eventMessage = PlainTextComponentSerializer.plainText().serialize(event.getMinecraftMessage());
         String messageSplitter = Config.MESSAGE_SPLITTER;
         String[] splitMessage = eventMessage.split(messageSplitter, 2);
         String messagePart1 = "";
@@ -78,7 +81,10 @@ public class DiscordSRVHook {
         if (!modifiedMessage.equals(messagePart2)) {
             String username = Util.usernameOf(event.getAuthor());
             Util.notifyModified(username, messagePart2);
-            event.setProcessedMessage(messagePart1 + messageSplitter + modifiedMessage);
+
+            String finalMessage = messagePart1 + messageSplitter + modifiedMessage;
+
+            event.setMinecraftMessage(PlainTextComponentSerializer.plainText().deserialize(finalMessage));
             return;
         }
 

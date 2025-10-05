@@ -2,6 +2,7 @@ package org.acornmc.drchat;
 
 import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.IEssentials;
+import net.ess3.api.IUser;
 import github.scarsz.discordsrv.dependencies.jda.api.entities.User;
 import net.ess3.api.events.MuteStatusChangeEvent;
 import org.bukkit.Bukkit;

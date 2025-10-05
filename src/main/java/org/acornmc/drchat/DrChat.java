@@ -9,7 +9,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bstats.bukkit.Metrics;
 
 public final class DrChat extends JavaPlugin {
-
     private static DrChat instance;
     private DiscordSRVHook DSRVhook;
     private LuckPerms luckPerms;
@@ -45,15 +44,16 @@ public final class DrChat extends JavaPlugin {
             Util.log("DiscordSRV found!");
             DiscordSRV.api.subscribe(DSRVhook = new DiscordSRVHook());
             Util.log("DiscordSRV connected!");
-            if (Bukkit.getPluginManager().isPluginEnabled("Essentials")) {
-                Util.log("Essentials found!");
-                this.getServer().getPluginManager().registerEvents(new EssentialsHook(), this);
-                Util.log("Essentials connected!");
-            } else {
-                Util.log("Essentials not found!");
-            }
         } else {
             Util.log("DiscordSRV not found!");
+        }
+
+        if (Bukkit.getPluginManager().isPluginEnabled("Essentials")) {
+            Util.log("Essentials found!");
+            this.getServer().getPluginManager().registerEvents(new EssentialsHook(), this);
+            Util.log("Essentials connected!");
+        } else {
+            Util.log("Essentials not found!");
         }
 
         if (Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {

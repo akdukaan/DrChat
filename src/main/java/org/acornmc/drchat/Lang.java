@@ -1,6 +1,5 @@
 package org.acornmc.drchat;
 
-import com.google.common.base.Throwables;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -48,7 +47,7 @@ public class Lang {
         } catch (IOException ignore) {
         } catch (InvalidConfigurationException ex) {
             Bukkit.getLogger().log(Level.SEVERE, "Could not load " + Config.LANGUAGE_FILE + ", please correct your syntax errors", ex);
-            throw Throwables.propagate(ex);
+            throw new RuntimeException(ex);
         }
         config.options().header("This is the main language file for " + plugin.getName());
         config.options().copyDefaults(true);
