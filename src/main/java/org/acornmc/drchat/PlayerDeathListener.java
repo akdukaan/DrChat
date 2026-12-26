@@ -16,7 +16,7 @@ public class PlayerDeathListener implements Listener {
         if (deathMessage == null) return;
         event.deathMessage(null);
 
-        Player killed = event.getPlayer();
+        Player killed = event.getEntity();
         killed.sendMessage(deathMessage);
         Player killer = killed.getKiller();
         if (killer != null && !killer.getName().equals(killed.getName())) {

@@ -1,20 +1,20 @@
 package org.acornmc.drchat;
 
 import com.earth2me.essentials.Essentials;
-import com.earth2me.essentials.IEssentials;
-import github.scarsz.discordsrv.dependencies.jda.api.entities.User;
+import com.earth2me.essentials.User;
 import net.ess3.api.events.MuteStatusChangeEvent;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
 import java.util.UUID;
 
+// Syncs Essentials mutes to Discord. Only register this if both Essentials and DiscordSRV are enabled.
 public class EssentialsHook implements Listener {
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void updateMuteStatus(MuteStatusChangeEvent event) {
         Player player = event.getAffected().getBase();
         if (event.getValue()) {
@@ -28,21 +28,10 @@ public class EssentialsHook implements Listener {
         return (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
     }
 
-    public static boolean isMuted(User user) {
-        Essentials ess = EssentialsHook.getEssentials();
+    public static boolean isMuted(UUID uuid) {
+        Essentials ess = getEssentials();
         if (ess == null) return false;
-        UUID uuid = Util.uuidOf(user);
-        if (uuid == null) return false;
-        com.earth2me.essentials.User essUser = ess.getUser(uuid);
-        if (essUser == null) return false;
-        return essUser.isMuted();
+        User user = ess.getUser(uuid);
+        return user != null && user.isMuted();
     }
-
-    public static boolean isBanned(User user) {
-        UUID uuid = Util.uuidOf(user);
-        if (uuid == null) return false;
-        OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
-        return player.isBanned();
-    }
-
 }

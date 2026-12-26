@@ -13,6 +13,9 @@ import java.util.List;
 public class CommandDrchat implements TabExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        if (args.length == 0) {
+            return false;
+        }
         if (args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("drchat.reload")) {
                 Util.send(sender, Lang.COMMAND_NO_PERMISSION);
@@ -37,6 +40,7 @@ public class CommandDrchat implements TabExecutor {
 
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
+        if (args.length != 1) return List.of();
         List<String> list = new ArrayList<>();
         if (sender.hasPermission("drchat.reload")) {
             list.add("reload");
@@ -44,6 +48,6 @@ public class CommandDrchat implements TabExecutor {
         if (sender.hasPermission("drchat.freeze")) {
             list.add("freeze");
         }
-        return StringUtil.copyPartialMatches(args[args.length - 1], list, new ArrayList<>());
+        return StringUtil.copyPartialMatches(args[0], list, new ArrayList<>());
     }
 }

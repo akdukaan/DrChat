@@ -1,18 +1,16 @@
 package org.acornmc.drchat;
 
 import github.scarsz.discordsrv.DiscordSRV;
-import net.luckperms.api.LuckPerms;
+import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bstats.bukkit.Metrics;
 
-public final class DrChat extends JavaPlugin {
+public class DrChat extends JavaPlugin {
 
     private static DrChat instance;
-    private DiscordSRVHook DSRVhook;
-    private LuckPerms luckPerms;
+    // Object rather than DiscordSRVHook, since DiscordSRV might not be installed
+    private static volatile Object discordSRVHook;
 
     @Override
     public void onEnable() {
@@ -25,7 +23,6 @@ public final class DrChat extends JavaPlugin {
         }
 
         Bukkit.getPluginManager().registerEvents(new ChatListener(), this);
-        Bukkit.getPluginManager().registerEvents(new LoginListener(), this);
         Bukkit.getPluginManager().registerEvents(new PlayerDeathListener(), this);
 
         PluginCommand drchatCommand = getCommand("drchat");
@@ -41,39 +38,40 @@ public final class DrChat extends JavaPlugin {
             prefixCommand.setExecutor(new CommandPrefix());
         }
 
-        if (Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) {
-            Util.log("DiscordSRV found!");
-            DiscordSRV.api.subscribe(DSRVhook = new DiscordSRVHook());
-            Util.log("DiscordSRV connected!");
-            if (Bukkit.getPluginManager().isPluginEnabled("Essentials")) {
-                Util.log("Essentials found!");
-                this.getServer().getPluginManager().registerEvents(new EssentialsHook(), this);
-                Util.log("Essentials connected!");
-            } else {
-                Util.log("Essentials not found!");
+        if (isFound("DiscordSRV")) {
+            DiscordSRVHook hook = new DiscordSRVHook();
+            DiscordSRV.api.subscribe(hook);
+            discordSRVHook = hook;
+        }
+
+        if (isFound("Essentials")) {
+            Bukkit.getPluginManager().registerEvents(new LoginListener(), this);
+            if (isDiscordSRVHooked()) {
+                Bukkit.getPluginManager().registerEvents(new EssentialsHook(), this);
             }
-        } else {
-            Util.log("DiscordSRV not found!");
         }
 
-        if (Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
-            Util.log("LuckPerms found!");
-            luckPerms = getServer().getServicesManager().load(LuckPerms.class);
-            new LuckPermsListener(this, this.luckPerms).register();
-            Util.log("LuckPerms connected!");
-        } else {
-            Util.log("LuckPerms not found!");
+        if (isFound("LuckPerms")) {
+            LuckPermsHook.connect(this);
         }
+    }
 
-        RegisteredServiceProvider<LuckPerms> provider = Bukkit.getServicesManager().getRegistration(LuckPerms.class);
-        if (provider != null) {
-            LuckPermsHook.setApi(provider.getProvider());
-        }
+    private static boolean isFound(String plugin) {
+        boolean found = Bukkit.getPluginManager().isPluginEnabled(plugin);
+        Util.log(plugin + (found ? " found!" : " not found!"));
+        return found;
     }
 
     @Override
     public void onDisable() {
-        DiscordSRV.api.unsubscribe(DSRVhook);
+        if (isDiscordSRVHooked()) {
+            DiscordSRV.api.unsubscribe(discordSRVHook);
+            discordSRVHook = null;
+        }
+    }
+
+    public static boolean isDiscordSRVHooked() {
+        return discordSRVHook != null;
     }
 
     public static DrChat getInstance() {

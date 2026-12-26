@@ -9,9 +9,8 @@ import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.Node;
 import net.luckperms.api.node.types.InheritanceNode;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 
-import static org.bukkit.Bukkit.getServer;
+import java.util.List;
 
 public class LuckPermsListener {
 
@@ -25,48 +24,22 @@ public class LuckPermsListener {
 
     public void register() {
         EventBus eventBus = this.luckPerms.getEventBus();
-        eventBus.subscribe(this.plugin, NodeRemoveEvent.class, this::onNodeRemove);
-        eventBus.subscribe(this.plugin, NodeAddEvent.class, this::onNodeAdd);
-
+        eventBus.subscribe(this.plugin, NodeRemoveEvent.class, event ->
+                onGroupChange(event.getTarget(), event.getNode(), Config.RANKDOWN_TRIGGERS, Config.COMMANDS_ON_RANKDOWN));
+        eventBus.subscribe(this.plugin, NodeAddEvent.class, event ->
+                onGroupChange(event.getTarget(), event.getNode(), Config.RANKUP_TRIGGERS, Config.COMMANDS_ON_RANKUP));
     }
 
-    private void onNodeRemove(NodeRemoveEvent event) {
-        if (!(event.getTarget() instanceof User)) return;
-        User target = (User) event.getTarget();
-        OfflinePlayer player = getServer().getOfflinePlayer(target.getUniqueId());
-        Node node = event.getNode();
-        if (node instanceof InheritanceNode) {
-            String groupName = ((InheritanceNode) node).getGroupName();
-            for (String rank : Config.RANKDOWN_TRIGGERS) {
-                if (groupName.equalsIgnoreCase(rank)) {
-                    this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
-                        for (String command : Config.COMMANDS_ON_RANKDOWN) {
-                            if (player.getName() != null) {
-                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("%player%", player.getName()));
-                            }
-                        }
-                    });
-                }
-            }
-        }
-    }
+    private void onGroupChange(PermissionHolder target, Node node, List<String> triggers, List<String> commands) {
+        if (!(target instanceof User user) || !(node instanceof InheritanceNode group)) return;
+        if (triggers.stream().noneMatch(group.getGroupName()::equalsIgnoreCase)) return;
 
-    private void onNodeAdd(NodeAddEvent event) {
-        if (!(event.getTarget() instanceof User)) return;
-        User target = (User) event.getTarget();
-        OfflinePlayer player = getServer().getOfflinePlayer(target.getUniqueId());
-        Node node = event.getNode();
-        if (node instanceof InheritanceNode) {
-            String groupName = ((InheritanceNode) node).getGroupName();
-            for (String rank : Config.RANKUP_TRIGGERS) {
-                if (groupName.equalsIgnoreCase(rank)) {
-                    this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
-                        for (String command : Config.COMMANDS_ON_RANKUP) {
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("%player%", player.getName()));
-                        }
-                    });
-                }
+        Bukkit.getScheduler().runTask(this.plugin, () -> {
+            String name = Bukkit.getOfflinePlayer(user.getUniqueId()).getName();
+            if (name == null) return;
+            for (String command : commands) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("%player%", name));
             }
-        }
+        });
     }
 }

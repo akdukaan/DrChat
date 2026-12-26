@@ -1,6 +1,5 @@
 package org.acornmc.drchat;
 
-import com.google.common.base.Throwables;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -9,49 +8,51 @@ import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 public class Config {
-    public static String LANGUAGE_FILE = "lang-en.yml";
-    public static boolean ENABLE_BSTATS = true;
-    public static List<String> SWEARS = Arrays.asList("(?i).*n[il1][gq9][gq9][3e]r.*","(?i).*n[il1][gq9][gq9][a4].*", "(?i).*f[4a][gq9][gq9][o0i1l][t7].*");
-    public static String DISCORD_TO_MC_FORMAT = "&x&e&d&8&0&a&7&l[Staff] &f%nickname% &9> &f%message%";
-    public static String MC_TO_MC_FORMAT = "&x&e&d&8&0&a&7&l[Staff] &f%name% &7> &f%message%";
-    public static long MUTED_ROLE_ID = 0;
-    public static String SWEAR_PUNISHMENT = "ban %player% offensive language";
-    public static String FREQUENCY_PUNISHMENT = "mute %player% 10m spam";
-    public static ConfigurationSection PREFIXES = new YamlConfiguration();
-    public static String MESSAGE_SPLITTER = "> ";
-    public static boolean HANDLE_DEATH_EVENTS = false;
-    public static int REWARD_INTERVAL = 300;
-    public static double REWARD_AMOUNT = 0.00;
-    public static List<String> COMMANDS_ON_RANKUP = Arrays.asList("lp user %player% meta removeprefix 1");
-    public static List<String> COMMANDS_ON_RANKDOWN = Arrays.asList("lp user %player% meta removeprefix 1");
-    public static List<String> RANKDOWN_TRIGGERS = Arrays.asList("vip", "dragon");
-    public static List<String> RANKUP_TRIGGERS = Arrays.asList("vip", "dragon");
+    public static String LANGUAGE_FILE;
+    public static boolean ENABLE_BSTATS;
+    public static List<Pattern> SWEARS;
+    public static String DISCORD_TO_MC_FORMAT;
+    public static String MC_TO_MC_FORMAT;
+    public static long MUTED_ROLE_ID;
+    public static String SWEAR_PUNISHMENT;
+    public static String FREQUENCY_PUNISHMENT;
+    public static ConfigurationSection PREFIXES;
+    public static String MESSAGE_SPLITTER;
+    public static boolean HANDLE_DEATH_EVENTS;
+    public static int REWARD_INTERVAL;
+    public static double REWARD_AMOUNT;
+    public static List<String> COMMANDS_ON_RANKUP;
+    public static List<String> COMMANDS_ON_RANKDOWN;
+    public static List<String> RANKDOWN_TRIGGERS;
+    public static List<String> RANKUP_TRIGGERS;
 
     private static YamlConfiguration config;
 
     private static void init() {
-        LANGUAGE_FILE = getString("language-file", LANGUAGE_FILE);
-        ENABLE_BSTATS = getBoolean("enable-bstats", ENABLE_BSTATS);
-        SWEARS = getStringList("swears", SWEARS);
-        DISCORD_TO_MC_FORMAT = getString("discord-to-mc-format", DISCORD_TO_MC_FORMAT);
-        MC_TO_MC_FORMAT = getString("mc-to-mc-format", MC_TO_MC_FORMAT);
-        MUTED_ROLE_ID = getLong("mute-role-id", MUTED_ROLE_ID);
-        SWEAR_PUNISHMENT = getString("command-punishment-for-swears", SWEAR_PUNISHMENT);
-        PREFIXES = getYamlConfiguration("prefixes", PREFIXES);
-        MESSAGE_SPLITTER = getString("message-splitter", MESSAGE_SPLITTER);
-        HANDLE_DEATH_EVENTS = getBoolean("handle-death-events", HANDLE_DEATH_EVENTS);
-        REWARD_INTERVAL = getInt("reward-interval", REWARD_INTERVAL);
-        REWARD_AMOUNT = getDouble("reward-amount", REWARD_AMOUNT);
-        COMMANDS_ON_RANKUP = getStringList("rankup.commands", COMMANDS_ON_RANKUP);
-        COMMANDS_ON_RANKDOWN = getStringList("rankdown.commands", COMMANDS_ON_RANKDOWN);
-        RANKDOWN_TRIGGERS = getStringList("rankdown.triggers", RANKDOWN_TRIGGERS);
-        RANKUP_TRIGGERS = getStringList("rankup.triggers", RANKUP_TRIGGERS);
+        LANGUAGE_FILE = getString("language-file", "lang-en.yml");
+        ENABLE_BSTATS = getBoolean("enable-bstats", true);
+        SWEARS = getPatternList("swears", List.of("(?i).*n[il1][gq9][gq9][3e]r.*","(?i).*n[il1][gq9][gq9][a4].*", "(?i).*f[4a][gq9][gq9][o0i1l][t7].*"));
+        DISCORD_TO_MC_FORMAT = getString("discord-to-mc-format", "&x&e&d&8&0&a&7&l[Staff] &f%nickname% &9> &f%message%");
+        MC_TO_MC_FORMAT = getString("mc-to-mc-format", "&x&e&d&8&0&a&7&l[Staff] &f%name% &7> &f%message%");
+        MUTED_ROLE_ID = getLong("mute-role-id", 0);
+        SWEAR_PUNISHMENT = getString("command-punishment-for-swears", "ban %player% offensive language");
+        FREQUENCY_PUNISHMENT = getString("command-punishment-for-spam", "mute %player% 10m spam");
+        PREFIXES = getYamlConfiguration("prefixes", new YamlConfiguration());
+        MESSAGE_SPLITTER = getString("message-splitter", "> ");
+        HANDLE_DEATH_EVENTS = getBoolean("handle-death-events", false);
+        REWARD_INTERVAL = getInt("reward-interval", 300);
+        REWARD_AMOUNT = getDouble("reward-amount", 0.00);
+        COMMANDS_ON_RANKUP = getStringList("rankup.commands", List.of("lp user %player% meta removeprefix 1"));
+        COMMANDS_ON_RANKDOWN = getStringList("rankdown.commands", List.of("lp user %player% meta removeprefix 1"));
+        RANKDOWN_TRIGGERS = getStringList("rankdown.triggers", List.of("vip", "dragon"));
+        RANKUP_TRIGGERS = getStringList("rankup.triggers", List.of("vip", "dragon"));
     }
 
     // ########################################################
@@ -67,9 +68,9 @@ public class Config {
         } catch (IOException ignore) {
         } catch (InvalidConfigurationException ex) {
             Bukkit.getLogger().log(Level.SEVERE, "Could not load config.yml, please correct your syntax errors", ex);
-            throw Throwables.propagate(ex);
+            throw new RuntimeException(ex);
         }
-        config.options().header("This is the configuration file for " + plugin.getName());
+        config.options().setHeader(List.of("This is the configuration file for " + plugin.getName()));
         config.options().copyDefaults(true);
 
         Config.init();
@@ -116,10 +117,16 @@ public class Config {
         return config.getConfigurationSection(path);
     }
 
-    private static BigDecimal getBigDecimal(String path, BigDecimal def) {
-        config.addDefault(path, def);
-        String string = config.getString(path, config.getString(path));
-        if (string == null) return new BigDecimal(0);
-        return new BigDecimal(string);
+    private static List<Pattern> getPatternList(String path, List<String> def) {
+        List<Pattern> patterns = new ArrayList<>();
+        for (String regex : getStringList(path, def)) {
+            try {
+                // DOTALL so that swears in multi-line Discord messages are caught
+                patterns.add(Pattern.compile(regex, Pattern.DOTALL));
+            } catch (PatternSyntaxException ex) {
+                Bukkit.getLogger().log(Level.SEVERE, "Ignoring invalid regex in " + path + ": " + regex, ex);
+            }
+        }
+        return patterns;
     }
 }

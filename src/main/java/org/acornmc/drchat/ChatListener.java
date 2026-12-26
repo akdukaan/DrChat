@@ -7,37 +7,43 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 
 public class ChatListener implements Listener {
 
+    // Don't move this to Paper's AsyncChatEvent. By default, DiscordSRV reads chat from AsyncPlayerChatEvent, which
+    // fires first, so anything we block or change later would still reach Discord. Changes made here carry over to
+    // AsyncChatEvent, so this also covers DiscordSRV's UseModernPaperChatEvent option.
+    @SuppressWarnings("deprecation")
     @EventHandler(ignoreCancelled = true)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
+        String message = event.getMessage();
 
         // If the message was sent to staffchat, send it in staffchat
         if (Util.isStaffchatToggled(player.getUniqueId())) {
-            Util.sendStaffchatMCToDiscord(player, event.getMessage());
-            Util.sendStaffchatMCToMC(player, event.getMessage());
-            event.setCancelled(true);
-            return;
+            if (player.hasPermission("drchat.staffchat")) {
+                Util.sendStaffchat(player, message);
+                event.setCancelled(true);
+                return;
+            }
+            // They lost access since toggling it on
+            Util.toggleStaffchat(player);
         }
 
         if (Util.getFreezeStatus() && !player.hasPermission("drchat.freeze.exempt")) {
             Util.send(player, Lang.CANT_TALK_NOW);
             event.setCancelled(true);
-            Util.log(player.getName() + " tried to say " + event.getMessage());
+            Util.log(player.getName() + " tried to say " + message);
             return;
         }
 
         // If the player talked, we know they shouldn't be muted on Discord
-        DiscordSRVHook.discordUnmute(player);
-
-        // Remove spam
-        String message = event.getMessage();
-        String modifiedMessage = Util.filterMessage(message);
+        if (DrChat.isDiscordSRVHooked()) {
+            DiscordSRVHook.discordUnmute(player);
+        }
 
         // Handle swears in the message
         if (Util.containsSwears(message)) {
             Util.notifyCancelled(player.getName(), message);
             event.setCancelled(true);
-            Util.punishForSwearing(event.getPlayer());
+            Util.punishForSwearing(player);
             return;
         }
 
@@ -48,11 +54,12 @@ public class ChatListener implements Listener {
             return;
         }
 
-        // Either reward or notify modified
+        // Remove spam, then either reward or notify modified
+        String modifiedMessage = Util.filterMessage(message);
         if (modifiedMessage.equals(message)) {
             Util.tryRewarding(player.getUniqueId());
         } else {
-            Util.notifyModified(player.getName(), message);
+            Util.notifyModified(player.getName());
             event.setMessage(modifiedMessage);
         }
     }
