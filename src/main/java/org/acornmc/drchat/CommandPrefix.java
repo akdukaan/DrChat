@@ -23,7 +23,7 @@ public class CommandPrefix implements CommandExecutor {
 
                 //Check regex
                 String regex = prefixes.getString(key + ".regex");
-                if (args[0].matches(regex)) {
+                if (regex != null && args[0].matches(regex)) {
 
                     // Execute commands
                     List<String> commands = prefixes.getStringList(key + ".commands");
@@ -54,7 +54,4 @@ public class CommandPrefix implements CommandExecutor {
         }
         return true;
     }
-
-
-
 }

@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 
+// Used to make it so dying doesn't spam
 public class PlayerDeathListener implements Listener {
 
     @EventHandler
@@ -15,7 +16,7 @@ public class PlayerDeathListener implements Listener {
         if (deathMessage == null) return;
         event.deathMessage(null);
 
-        Player killed = event.getPlayer();
+        Player killed = event.getEntity();
         killed.sendMessage(deathMessage);
         Player killer = killed.getKiller();
         if (killer != null && !killer.getName().equals(killed.getName())) {

@@ -1,31 +1,37 @@
 package org.acornmc.drchat;
 
-import github.scarsz.discordsrv.DiscordSRV;
-import github.scarsz.discordsrv.dependencies.jda.api.entities.Member;
-import github.scarsz.discordsrv.dependencies.jda.api.entities.Message;
-import github.scarsz.discordsrv.dependencies.jda.api.entities.User;
-import github.scarsz.discordsrv.objects.managers.AccountLinkManager;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
-import java.awt.Color;
-import java.util.*;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Util {
-    private static HashSet<UUID> staffchatToggled = new HashSet<>();
-    private static HashSet<UUID> recentlyRewarded = new HashSet<>();
-    private static HashMap<UUID, Integer> recentlyTalked = new HashMap<>();
-    private static boolean isChatFrozen = false;
+    private static final Pattern HEX_COLOR = Pattern.compile("&#([A-Fa-f0-9]{6})");
+    private static final Pattern LEGACY_CODE = Pattern.compile("&([0-9A-FK-ORXa-fk-orx])");
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+            .character(LegacyComponentSerializer.SECTION_CHAR)
+            .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
+            .build();
+
+    // Chat is handled on other threads, so these need to be thread safe
+    private static final Set<UUID> staffchatToggled = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> recentlyRewarded = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Integer> recentlyTalked = new ConcurrentHashMap<>();
+    private static volatile boolean isChatFrozen = false;
 
     /**
      * Log a message to the console
@@ -33,7 +39,7 @@ public class Util {
      * @param message
      */
     public static void log(String message) {
-        Bukkit.getLogger().info(colorize("[DrChat] " + message));
+        DrChat.getInstance().getLogger().info(message);
     }
 
     /**
@@ -46,16 +52,9 @@ public class Util {
         if (string == null) {
             return "";
         }
-        Pattern hexPattern = Pattern.compile("&#([A-Fa-f0-9]{6})");
-        Matcher matcher = hexPattern.matcher(string);
-        while (matcher.find()) {
-            final String before = string.substring(0, matcher.start());
-            final String after = string.substring(matcher.end());
-            net.md_5.bungee.api.ChatColor hexColor = net.md_5.bungee.api.ChatColor.of(matcher.group().substring(1));
-            string = before + hexColor + after;
-            matcher = hexPattern.matcher(string);
-        }
-        return ChatColor.translateAlternateColorCodes('&', string);
+        Matcher matcher = HEX_COLOR.matcher(string);
+        string = matcher.replaceAll(match -> "&x" + match.group(1).replaceAll("(.)", "&$1"));
+        return LEGACY_CODE.matcher(string).replaceAll(match -> "\u00A7" + match.group(1).toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -66,18 +65,14 @@ public class Util {
      */
     public static void send(CommandSender recipient, String message) {
         if (recipient != null) {
-            for (String part : colorize(message).split("\n")) {
-                recipient.sendMessage(part);
+            for (String part : message.split("\n")) {
+                recipient.sendMessage(componentOf(part));
             }
         }
     }
 
-    public static String legacyOf(Component component) {
-        return LegacyComponentSerializer.legacySection().serialize(component);
-    }
-
     public static Component componentOf(String string) {
-        return LegacyComponentSerializer.legacyAmpersand().deserialize(string);
+        return LEGACY.deserialize(colorize(string));
     }
 
     public static int countCaps(String string) {
@@ -92,12 +87,12 @@ public class Util {
     }
 
     public static String removeCaps(String string) {
-        return string.toLowerCase();
+        return string.toLowerCase(Locale.ROOT);
     }
 
     public static int countMaxRepeats(String string) {
         int maxRepeatLength = 0;
-        int thisRepeatLength = 0;
+        int thisRepeatLength = 1;
         for (int i = 0; i < string.length() - 1; i++) {
             if (!Character.isDigit(string.charAt(i)) && string.charAt(i) == string.charAt(i+1)) {
                 thisRepeatLength++;
@@ -133,9 +128,10 @@ public class Util {
     }
 
     public static boolean containsSwears(String string) {
-        List<String> swears = Config.SWEARS;
-        for (String swear : swears) {
-            if (string.matches(swear)) {
+        // Also check without fancy characters, or they could be used to get around the filter
+        String normalized = removeFancyChat(string);
+        for (Pattern swear : Config.SWEARS) {
+            if (swear.matcher(string).matches() || swear.matcher(normalized).matches()) {
                 return true;
             }
         }
@@ -157,59 +153,48 @@ public class Util {
     }
 
     public static void notifyCancelled(String author, String message) {
-        Bukkit.broadcast(Util.componentOf(colorize("&7" + author + "'s message was cancelled")), "drchat.notify");
-        Bukkit.broadcast(Util.componentOf(colorize("&7Original: " + message)), "drchat.notify");
-        log("&7" + author + "'s message was cancelled");
-        log("&7Original: " + message);
+        notifyStaff(author + "'s message was cancelled");
+        notifyStaff("Original: " + message);
+        log(author + "'s message was cancelled");
+        log("Original: " + message);
     }
 
-    public static void notifyModified(String author, String message) {
-        message = ChatColor.stripColor(message);
-        Bukkit.broadcast(Util.componentOf(colorize("&7" + author + "'s message was modified")), "drchat.notify");
-        Bukkit.broadcast(Util.componentOf(colorize("&7Original: " + message)), "drchat.notify");
+    public static void notifyModified(String author) {
+        notifyStaff(author + "'s message was modified");
     }
 
-    public static void sendStaffchatDiscordToMC(Member member, String message, List<Message.Attachment> attachments) {
-        Color topColor = member.getRoles().get(0).getColor();
-        int r = 0;
-        int g = 0;
-        int b = 0;
-        if (topColor != null) {
-            r = topColor.getRed();
-            g = topColor.getGreen();
-            b = topColor.getBlue();
+    private static void notifyStaff(String message) {
+        Bukkit.broadcast(Component.text(message, NamedTextColor.GRAY), "drchat.notify");
+    }
+
+    public static void sendStaffchat(Player player, String message) {
+        Bukkit.broadcast(formatStaffchat(
+                Config.MC_TO_MC_FORMAT.replace("%displayname%", LEGACY.serialize(player.displayName())),
+                componentOf(message),
+                "%name%", player.getName()), "drchat.staffchat");
+        if (DrChat.isDiscordSRVHooked()) {
+            DiscordSRVHook.sendStaffchatMCToDiscord(player, message);
         }
-        String topRoleColor = String.format("&#%02x%02x%02x", r, g, b);
-        String discordToMc = Config.DISCORD_TO_MC_FORMAT;
-        discordToMc = discordToMc.replace("%name%", member.getUser().getName());
-        discordToMc = discordToMc.replace("%nickname%", member.getEffectiveName());
-        discordToMc = discordToMc.replace("%message%", message);
-        discordToMc = discordToMc.replace("%toprolecolor%", topRoleColor);
-        discordToMc = discordToMc.replace("%toprole%", member.getRoles().get(0).getName());
-        if (discordToMc.charAt(discordToMc.length() - 1) != ' ') {
-            discordToMc += " ";
-        }
-        Component component = componentOf(discordToMc);
-        for (Message.Attachment a : attachments) {
-            String contentType = a.getContentType();
-            if (a.getContentType() == null) {
-                contentType = "attachment";
-            }
-            component = component.append(Component.text("<" + contentType + ">").clickEvent(ClickEvent.openUrl(a.getUrl())));
-        }
-        Bukkit.broadcast(component, "drchat.staffchat");
     }
 
-    public static void sendStaffchatMCToMC(Player player, String message) {
-        String mcToMc = Config.MC_TO_MC_FORMAT;
-        Bukkit.broadcast(Util.componentOf(mcToMc
-                .replace("%displayname%", Util.legacyOf(player.displayName()))
-                .replace("%name%", player.getName())
-                .replace("%message%", message)), "drchat.staffchat");
-    }
-
-    public static void sendStaffchatMCToDiscord(Player player, String message) {
-        DiscordSRV.getPlugin().processChatMessage(player, colorize(message), "staff-chat", false);
+    /**
+     * Fill in a staffchat format. Color codes are only parsed in the format itself, not in what gets inserted.
+     *
+     * @param format       The format from the config
+     * @param message      What to replace %message% with
+     * @param placeholders Alternating placeholders and what to replace them with
+     */
+    static Component formatStaffchat(String format, Component message, String... placeholders) {
+        Map<String, Component> values = new HashMap<>();
+        values.put("%message%", message);
+        for (int i = 0; i < placeholders.length; i += 2) {
+            values.put(placeholders[i], Component.text(placeholders[i + 1]));
+        }
+        // Replace everything in one pass, so placeholders in what someone typed are left alone
+        return componentOf(format).replaceText(TextReplacementConfig.builder()
+                .match("%[a-z]+%")
+                .replacement((match, builder) -> values.getOrDefault(match.group(), builder.build()))
+                .build());
     }
 
     public static void toggleStaffchat(Player player) {
@@ -227,47 +212,6 @@ public class Util {
         return staffchatToggled.contains(uuid);
     }
 
-    public static UUID uuidOf(User user) {
-        String id = user.getId();
-        AccountLinkManager alm = DiscordSRV.getPlugin().getAccountLinkManager();
-        if (alm != null) {
-            return alm.getUuid(id);
-        }
-        return null;
-    }
-
-    public static String usernameOf(User user) {
-        String id = user.getId();
-        AccountLinkManager alm = DiscordSRV.getPlugin().getAccountLinkManager();
-        if (alm != null) {
-            UUID uuid = alm.getUuid(id);
-            if (uuid != null) {
-                OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
-                return player.getName();
-            }
-        }
-        return "?";
-    }
-
-    public static String getMemberID(OfflinePlayer player) {
-        AccountLinkManager alm = DiscordSRV.getPlugin().getAccountLinkManager();
-        UUID uuid = player.getUniqueId();
-        return alm.getDiscordId(uuid);
-    }
-
-    public static OfflinePlayer getOfflinePlayer(User user) {
-        UUID uuid = uuidOf(user);
-        if (uuid == null) return null;
-        return Bukkit.getOfflinePlayer(uuid);
-    }
-
-    public static boolean canUseDiscord(User user) {
-        return !EssentialsHook.isBanned(user) &&
-                !EssentialsHook.isMuted(user) &&
-                !LitebansHook.isBanned(user) &&
-                !LitebansHook.isMuted(user);
-    }
-
     public static void punishForSwearing(OfflinePlayer player) {
         if (player == null) return;
         if (player.getName() == null) return;
@@ -279,19 +223,10 @@ public class Util {
 
     public static boolean isTooFrequent(OfflinePlayer player) {
         UUID uuid = player.getUniqueId();
-        int numRecentMessages = 0;
-        if (recentlyTalked.containsKey(uuid)) {
-            numRecentMessages = recentlyTalked.get(uuid);
-        }
-        if (numRecentMessages >= 5) return true;
-        recentlyTalked.put(uuid, numRecentMessages + 1);
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                int newAmount = recentlyTalked.get(uuid) - 1;
-                recentlyTalked.put(uuid, newAmount);
-            }
-        }.runTaskLater(DrChat.getInstance(), 100);
+        if (recentlyTalked.getOrDefault(uuid, 0) >= 5) return true;
+        recentlyTalked.merge(uuid, 1, Integer::sum);
+        Bukkit.getScheduler().runTaskLater(DrChat.getInstance(), () ->
+                recentlyTalked.computeIfPresent(uuid, (key, amount) -> amount > 1 ? amount - 1 : null), 100);
         return false;
     }
 
@@ -459,6 +394,7 @@ public class Util {
                 .replace("Ⓦ", "w")
                 .replace("Ⓧ", "x")
                 .replace("Ⓨ", "y")
+                .replace("Ⓩ", "z")
                 .replace("？", "?")
                 .replace("．", ".")
                 .replace("［", "[")
@@ -499,17 +435,13 @@ public class Util {
 
     public static void tryRewarding(UUID uuid) {
         if (uuid == null) return;
-        if (recentlyRewarded.contains(uuid)) return;
+        if (Config.REWARD_AMOUNT <= 0) return;
+        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) return;
         if (!LuckPermsHook.hasPermission(uuid, "drchat.earnchatmoney")) return;
-        recentlyRewarded.add(uuid);
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                recentlyRewarded.remove(uuid);
-            }
-        }.runTaskLater(DrChat.getInstance(), Config.REWARD_INTERVAL);
-
-        VaultHook.giveMoney(uuid, Config.REWARD_AMOUNT);
+        if (!recentlyRewarded.add(uuid)) return;
+        Bukkit.getScheduler().runTaskLater(DrChat.getInstance(), () -> recentlyRewarded.remove(uuid), Config.REWARD_INTERVAL);
+        // Economy plugins expect to be used from the main thread
+        Bukkit.getScheduler().runTask(DrChat.getInstance(), () -> VaultHook.giveMoney(uuid, Config.REWARD_AMOUNT));
     }
 
     public static void toggleFreeze() {

@@ -1,13 +1,13 @@
 name: DrChat
 version: ${project.version}
 main: org.acornmc.drchat.DrChat
-api-version: 1.17
+api-version: '1.21'
 authors: [ DrBot ]
-description: antispam with DiscordSRV support
+description: Antispam with DiscordSRV support
 softdepend:
   - DiscordSRV
   - Essentials
-  - Litebans
+  - LiteBans
   - Vault
   - LuckPerms
 commands:
@@ -16,13 +16,13 @@ commands:
     usage: /<command> reload|freeze
     permission: drchat.command
   staffchat:
-    desciption: use staffchat
-    usage: /<command> message
+    description: use staffchat
+    usage: /<command> [message]
     permission: drchat.staffchat
     aliases: [h]
   prefix:
     description: change prefix
-    usage: /<command>
+    usage: /<command> <prefix>
     permission: drchat.prefix
 permissions:
   drchat.command:
@@ -31,10 +31,15 @@ permissions:
     default: op
     children:
       - drchat.command
+  drchat.freeze.exempt:
+    default: op
   drchat.reload:
     default: op
     children:
       - drchat.command
+  drchat.notify:
+    description: be told when a message is cancelled or modified
+    default: op
   drchat.staffchat:
     default: op
   drchat.prefix:
