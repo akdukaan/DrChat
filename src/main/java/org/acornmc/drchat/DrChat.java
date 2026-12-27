@@ -52,7 +52,7 @@ public class DrChat extends JavaPlugin {
         }
 
         if (isFound("LuckPerms")) {
-            LuckPermsHook.connect(this);
+            LuckPermsHook.connect();
         }
     }
 

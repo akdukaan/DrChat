@@ -78,13 +78,13 @@ class DrChatTest {
     void blocksSwearsIncludingDisguisedOnes() {
         assertTrue(chat("a badword here").isCancelled());
         assertTrue(chat("a ⓑⓐⓓⓦⓞⓡⓓ here").isCancelled());
-        assertTrue(Util.containsSwears("first line\nbadword\nlast line"));
+        assertTrue(Util.findSwear("first line\nbadword\nlast line") != null);
     }
 
     @Test
     void operatorsAreNotified() {
         player.setOp(true);
-        Util.notifyCancelled("Alex", "R&D");
+        Util.notifyCancelled("Alex", "R&D", new WordFilter.Match("word", true));
         assertTrue(drain(player).contains("Original: R&D"));
     }
 
@@ -132,7 +132,7 @@ class DrChatTest {
     @Test
     void reloadRestoresRemovedOptions() throws Exception {
         File file = new File(plugin.getDataFolder(), "config.yml");
-        Files.writeString(file.toPath(), "message-splitter: '# '\nprefixes:\n  old:\n    regex: a\nswears: ['[', 'ok']\n");
+        Files.writeString(file.toPath(), "message-splitter: '# '\nprefixes:\n  old:\n    regex: a\nswears: ['[', 'ok.*']\n");
         Config.reload(plugin);
         assertEquals("# ", Config.MESSAGE_SPLITTER);
         assertEquals(1, Config.SWEARS.size());
@@ -142,5 +142,31 @@ class DrChatTest {
         Config.reload(plugin);
         assertEquals("> ", Config.MESSAGE_SPLITTER);
         assertFalse(Config.PREFIXES.contains("old"));
+    }
+
+    @Test
+    void blocksWordsSplitBetweenMessages() {
+        Config.WORD_FILTER = new WordFilter(List.of("badword"));
+        Config.SWEARS = List.of();
+        assertFalse(chat("bad").isCancelled());
+        assertTrue(chat("word").isCancelled());
+        // Blocked messages don't count towards later ones
+        assertFalse(chat("hello").isCancelled());
+    }
+
+    @Test
+    void wordListsLoadFromTheConfig() throws Exception {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        Files.writeString(file.toPath(), "swears: [badword, '.*old regex.*']\n");
+        Config.reload(plugin);
+        assertNotNull(Util.findSwear("b4dw0rd"));
+        assertNotNull(Util.findSwear("an old regex"));
+        assertNull(Util.findSwear("a normal message"));
+        String saved = Files.readString(file.toPath());
+        assertTrue(saved.contains("# Words to block, even inside other words"), saved);
+        assertTrue(saved.contains("old regex"), saved);
+        // Saving again doesn't change anything
+        Config.reload(plugin);
+        assertEquals(saved, Files.readString(file.toPath()));
     }
 }

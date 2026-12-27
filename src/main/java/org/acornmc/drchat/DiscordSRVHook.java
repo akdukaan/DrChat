@@ -121,10 +121,12 @@ public class DiscordSRVHook {
         if (isAddonLink(body, rawContent)) return;
 
         // Handle swears in the message
-        if (Util.containsSwears(body) || Util.containsSwears(rawContent)) {
-            Util.notifyCancelled(usernameOf(user), body);
+        WordFilter.Match swear = Util.findSwear(rawContent);
+        if (swear == null) swear = Util.findSwear(user.getId(), body);
+        if (swear != null) {
+            Util.notifyCancelled(usernameOf(user), body, swear);
             event.setCancelled(true);
-            if (uuid != null) Util.punishForSwearing(Bukkit.getOfflinePlayer(uuid));
+            if (uuid != null) Util.punishForSwearing(Bukkit.getOfflinePlayer(uuid), swear);
             return;
         }
 

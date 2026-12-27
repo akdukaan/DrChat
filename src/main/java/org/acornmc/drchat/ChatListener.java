@@ -40,10 +40,11 @@ public class ChatListener implements Listener {
         }
 
         // Handle swears in the message
-        if (Util.containsSwears(message)) {
-            Util.notifyCancelled(player.getName(), message);
+        WordFilter.Match swear = Util.findSwear(player.getUniqueId(), message);
+        if (swear != null) {
+            Util.notifyCancelled(player.getName(), message, swear);
             event.setCancelled(true);
-            Util.punishForSwearing(player);
+            Util.punishForSwearing(player, swear);
             return;
         }
 
