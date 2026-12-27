@@ -9,12 +9,14 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +33,8 @@ public class Util {
     private static final Set<UUID> staffchatToggled = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> recentlyRewarded = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, Integer> recentlyTalked = new ConcurrentHashMap<>();
+    private static final Map<Object, Deque<RecentMessage>> recentMessages = new ConcurrentHashMap<>();
+    private static final long SPLIT_SWEAR_MILLIS = 15_000;
     private static volatile boolean isChatFrozen = false;
 
     /**
@@ -127,15 +131,46 @@ public class Util {
         return string;
     }
 
-    public static boolean containsSwears(String string) {
+    /**
+     * Find a swear in a message
+     *
+     * @return The match, or null if there isn't one
+     */
+    public static WordFilter.Match findSwear(String message) {
         // Also check without fancy characters, or they could be used to get around the filter
-        String normalized = removeFancyChat(string);
+        String normalized = removeFancyChat(message);
         for (Pattern swear : Config.SWEARS) {
-            if (swear.matcher(string).matches() || swear.matcher(normalized).matches()) {
-                return true;
+            if (swear.matcher(message).matches() || swear.matcher(normalized).matches()) {
+                return new WordFilter.Match(swear.pattern(), true);
             }
         }
-        return false;
+        return Config.WORD_FILTER.find(message);
+    }
+
+    /**
+     * Find a swear in a message, or one split between it and what the same person said just before.
+     * Only call this once per message.
+     *
+     * @param sender Something unique to who sent the message
+     */
+    public static WordFilter.Match findSwear(Object sender, String message) {
+        long now = System.currentTimeMillis();
+        recentMessages.values().removeIf(messages -> messages.peekLast() == null || now - messages.peekLast().time > SPLIT_SWEAR_MILLIS);
+        WordFilter.Match match = findSwear(message);
+        if (match != null) return match;
+
+        Deque<RecentMessage> recent = recentMessages.computeIfAbsent(sender, key -> new ConcurrentLinkedDeque<>());
+        recent.removeIf(old -> now - old.time > SPLIT_SWEAR_MILLIS);
+        match = Config.WORD_FILTER.findSplit(recent.stream().map(RecentMessage::text).toList(), message);
+        // Blocked messages were never seen, so they can't be part of a split word
+        if (match == null) {
+            recent.add(new RecentMessage(message, now));
+            while (recent.size() > 10) recent.poll();
+        }
+        return match;
+    }
+
+    private record RecentMessage(String text, long time) {
     }
 
     public static String filterMessage(String string) {
@@ -152,10 +187,11 @@ public class Util {
         return string;
     }
 
-    public static void notifyCancelled(String author, String message) {
-        notifyStaff(author + "'s message was cancelled");
+    public static void notifyCancelled(String author, String message, WordFilter.Match match) {
+        String reason = (match.certain() ? " for: " : " for possibly being: ") + match.word();
+        notifyStaff(author + "'s message was cancelled" + reason);
         notifyStaff("Original: " + message);
-        log(author + "'s message was cancelled");
+        log(author + "'s message was cancelled" + reason);
         log("Original: " + message);
     }
 
@@ -212,10 +248,12 @@ public class Util {
         return staffchatToggled.contains(uuid);
     }
 
-    public static void punishForSwearing(OfflinePlayer player) {
+    public static void punishForSwearing(OfflinePlayer player, WordFilter.Match match) {
         if (player == null) return;
         if (player.getName() == null) return;
-        final String command = Config.SWEAR_PUNISHMENT
+        String punishment = match.certain() ? Config.SWEAR_PUNISHMENT : Config.SUSPECTED_SWEAR_PUNISHMENT;
+        if (punishment.isBlank()) return;
+        final String command = punishment
                 .replace("%player%", player.getName());
         Runnable runnable = () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
         Bukkit.getScheduler().runTask(DrChat.getInstance(), runnable);

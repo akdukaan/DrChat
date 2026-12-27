@@ -17,42 +17,70 @@ import java.util.regex.PatternSyntaxException;
 public class Config {
     public static String LANGUAGE_FILE;
     public static boolean ENABLE_BSTATS;
+    public static WordFilter WORD_FILTER;
     public static List<Pattern> SWEARS;
     public static String DISCORD_TO_MC_FORMAT;
     public static String MC_TO_MC_FORMAT;
     public static long MUTED_ROLE_ID;
     public static String SWEAR_PUNISHMENT;
+    public static String SUSPECTED_SWEAR_PUNISHMENT;
     public static String FREQUENCY_PUNISHMENT;
     public static ConfigurationSection PREFIXES;
     public static String MESSAGE_SPLITTER;
     public static boolean HANDLE_DEATH_EVENTS;
     public static int REWARD_INTERVAL;
     public static double REWARD_AMOUNT;
-    public static List<String> COMMANDS_ON_RANKUP;
-    public static List<String> COMMANDS_ON_RANKDOWN;
-    public static List<String> RANKDOWN_TRIGGERS;
-    public static List<String> RANKUP_TRIGGERS;
 
     private static YamlConfiguration config;
 
     private static void init() {
         LANGUAGE_FILE = getString("language-file", "lang-en.yml");
         ENABLE_BSTATS = getBoolean("enable-bstats", true);
-        SWEARS = getPatternList("swears", List.of("(?i).*n[il1][gq9][gq9][3e]r.*","(?i).*n[il1][gq9][gq9][a4].*", "(?i).*f[4a][gq9][gq9][o0i1l][t7].*"));
+        loadSwears();
         DISCORD_TO_MC_FORMAT = getString("discord-to-mc-format", "&x&e&d&8&0&a&7&l[Staff] &f%nickname% &9> &f%message%");
         MC_TO_MC_FORMAT = getString("mc-to-mc-format", "&x&e&d&8&0&a&7&l[Staff] &f%name% &7> &f%message%");
         MUTED_ROLE_ID = getLong("mute-role-id", 0);
         SWEAR_PUNISHMENT = getString("command-punishment-for-swears", "ban %player% offensive language");
+        SUSPECTED_SWEAR_PUNISHMENT = getString("command-punishment-for-suspected-swears", "");
+        comment("command-punishment-for-suspected-swears", "For words pieced together from separate words or messages, which could be a coincidence.",
+                "These are always blocked and shown to staff. Leave this empty to not punish anyone for them.");
         FREQUENCY_PUNISHMENT = getString("command-punishment-for-spam", "mute %player% 10m spam");
         PREFIXES = getYamlConfiguration("prefixes", new YamlConfiguration());
         MESSAGE_SPLITTER = getString("message-splitter", "> ");
         HANDLE_DEATH_EVENTS = getBoolean("handle-death-events", false);
         REWARD_INTERVAL = getInt("reward-interval", 300);
         REWARD_AMOUNT = getDouble("reward-amount", 0.00);
-        COMMANDS_ON_RANKUP = getStringList("rankup.commands", List.of("lp user %player% meta removeprefix 1"));
-        COMMANDS_ON_RANKDOWN = getStringList("rankdown.commands", List.of("lp user %player% meta removeprefix 1"));
-        RANKDOWN_TRIGGERS = getStringList("rankdown.triggers", List.of("vip", "dragon"));
-        RANKUP_TRIGGERS = getStringList("rankup.triggers", List.of("vip", "dragon"));
+    }
+
+    private static void loadSwears() {
+        List<String> words = new ArrayList<>();
+        SWEARS = new ArrayList<>();
+        for (String swear : getStringList("swears", List.of("nigger", "nigga", "faggot", "卐"))) {
+            // Anything with special characters is a regular expression
+            if (swear.matches("[^\\\\^$.|?*+()\\[\\]{}]+")) {
+                words.add(swear);
+                if (swear.matches("[A-Za-z]{1,3}")) {
+                    Bukkit.getLogger().warning("[DrChat] \"" + swear + "\" in swears is short, so it might block normal words that contain it.");
+                }
+                continue;
+            }
+            try {
+                // DOTALL so that swears in multi-line Discord messages are caught
+                SWEARS.add(Pattern.compile(swear, Pattern.DOTALL));
+            } catch (PatternSyntaxException ex) {
+                Bukkit.getLogger().log(Level.SEVERE, "Ignoring invalid regex in swears: " + swear, ex);
+            }
+        }
+        WORD_FILTER = new WordFilter(words);
+        comment("swears", "Words to block, even inside other words. Just type each word normally.",
+                "Lookalike characters, stretched letters, and added letters, spaces, or punctuation are detected automatically.",
+                "Regular expressions work too, but only catch exactly what they describe and have to match the whole message.");
+    }
+
+    private static void comment(String path, String... lines) {
+        // Comments can't be put on a default, so save the option first
+        if (!config.contains(path, true)) config.set(path, config.get(path));
+        config.setComments(path, List.of(lines));
     }
 
     // ########################################################
@@ -115,18 +143,5 @@ public class Config {
     private static ConfigurationSection getYamlConfiguration(String path, ConfigurationSection def) {
         config.addDefault(path, def);
         return config.getConfigurationSection(path);
-    }
-
-    private static List<Pattern> getPatternList(String path, List<String> def) {
-        List<Pattern> patterns = new ArrayList<>();
-        for (String regex : getStringList(path, def)) {
-            try {
-                // DOTALL so that swears in multi-line Discord messages are caught
-                patterns.add(Pattern.compile(regex, Pattern.DOTALL));
-            } catch (PatternSyntaxException ex) {
-                Bukkit.getLogger().log(Level.SEVERE, "Ignoring invalid regex in " + path + ": " + regex, ex);
-            }
-        }
-        return patterns;
     }
 }

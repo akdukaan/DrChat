@@ -11,11 +11,8 @@ public class LuckPermsHook {
     private static LuckPerms luckPerms = null;
 
     // Only call this if LuckPerms is enabled
-    public static void connect(DrChat plugin) {
+    public static void connect() {
         luckPerms = Bukkit.getServicesManager().load(LuckPerms.class);
-        if (luckPerms != null) {
-            new LuckPermsListener(plugin, luckPerms).register();
-        }
     }
 
     public static boolean hasPermission(UUID uuid, String permission) {
