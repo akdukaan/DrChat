@@ -17,8 +17,6 @@ public class Lang {
     public static String STAFFCHAT_TOGGLED_ON;
     public static String STAFFCHAT_TOGGLED_OFF;
     public static String CONFIG_RELOADED;
-    public static String CHANGE_PREFIX_COLOR_SUCCESS;
-    public static String CHANGE_PREFIX_COLOR_FAIL;
     public static String CHAT_IS_FROZEN;
     public static String CHAT_IS_NOT_FROZEN;
     public static String CANT_TALK_NOW;
@@ -28,8 +26,6 @@ public class Lang {
         STAFFCHAT_TOGGLED_ON = getString("staffchat-toggled-on", "&aYou toggled on staffchat");
         STAFFCHAT_TOGGLED_OFF = getString("staffchat-toggled-off", "&aYou toggled off staffchat");
         CONFIG_RELOADED = getString("config-reloaded", "&aConfig reloaded!");
-        CHANGE_PREFIX_COLOR_SUCCESS = getString("change-prefix-color-success", "&cYour prefix color has been changed");
-        CHANGE_PREFIX_COLOR_FAIL = getString("change-prefix-color-fail", "&cInvalid prefix");
         CHAT_IS_FROZEN = getString("chat-is-frozen", "&aChat is now frozen");
         CHAT_IS_NOT_FROZEN = getString("chat-is-not-frozen", "&aChat is no longer frozen");
         CANT_TALK_NOW = getString("cant-talk-now", "&cYou can't talk right now");

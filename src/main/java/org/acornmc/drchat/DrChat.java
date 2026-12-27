@@ -33,10 +33,6 @@ public class DrChat extends JavaPlugin {
         if (staffchatCommand != null) {
             staffchatCommand.setExecutor(new CommandStaffchat());
         }
-        PluginCommand prefixCommand = getCommand("prefix");
-        if (prefixCommand != null) {
-            prefixCommand.setExecutor(new CommandPrefix());
-        }
 
         if (isFound("DiscordSRV")) {
             DiscordSRVHook hook = new DiscordSRVHook();

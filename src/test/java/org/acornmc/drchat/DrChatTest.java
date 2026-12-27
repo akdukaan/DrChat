@@ -151,16 +151,14 @@ class DrChatTest {
     @Test
     void reloadRestoresRemovedOptions() throws Exception {
         File file = new File(plugin.getDataFolder(), "config.yml");
-        Files.writeString(file.toPath(), "message-splitter: '# '\nprefixes:\n  old:\n    regex: a\nswears: ['[', 'ok.*']\n");
+        Files.writeString(file.toPath(), "message-splitter: '# '\nswears: ['[', 'ok.*']\n");
         Config.reload(plugin);
         assertEquals("# ", Config.MESSAGE_SPLITTER);
         assertEquals(1, Config.SWEARS.size());
-        assertTrue(Config.PREFIXES.contains("old"));
 
         Files.writeString(file.toPath(), "");
         Config.reload(plugin);
         assertEquals("> ", Config.MESSAGE_SPLITTER);
-        assertFalse(Config.PREFIXES.contains("old"));
     }
 
     @Test

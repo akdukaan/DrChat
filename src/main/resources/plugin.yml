@@ -20,10 +20,6 @@ commands:
     usage: /<command> [message]
     permission: drchat.staffchat
     aliases: [h]
-  prefix:
-    description: change prefix
-    usage: /<command> <prefix>
-    permission: drchat.prefix
 permissions:
   drchat.command:
     default: op
@@ -41,8 +37,6 @@ permissions:
     description: be told when a message is cancelled or modified
     default: op
   drchat.staffchat:
-    default: op
-  drchat.prefix:
     default: op
   drchat.earnchatmoney:
     default: false
