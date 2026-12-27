@@ -1,7 +1,6 @@
 package org.acornmc.drchat;
 
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -25,7 +24,6 @@ public class Config {
     public static String SWEAR_PUNISHMENT;
     public static String SUSPECTED_SWEAR_PUNISHMENT;
     public static String FREQUENCY_PUNISHMENT;
-    public static ConfigurationSection PREFIXES;
     public static String MESSAGE_SPLITTER;
     public static boolean HANDLE_DEATH_EVENTS;
     public static int REWARD_INTERVAL;
@@ -45,7 +43,6 @@ public class Config {
         comment("command-punishment-for-suspected-swears", "For words pieced together from separate words or messages, which could be a coincidence.",
                 "These are always blocked and shown to staff. Leave this empty to not punish anyone for them.");
         FREQUENCY_PUNISHMENT = getString("command-punishment-for-spam", "mute %player% 10m spam");
-        PREFIXES = getYamlConfiguration("prefixes", new YamlConfiguration());
         MESSAGE_SPLITTER = getString("message-splitter", "> ");
         HANDLE_DEATH_EVENTS = getBoolean("handle-death-events", false);
         REWARD_INTERVAL = getInt("reward-interval", 300);
@@ -138,10 +135,5 @@ public class Config {
     private static long getLong(String path, long def) {
         config.addDefault(path, def);
         return config.getLong(path, config.getLong(path));
-    }
-
-    private static ConfigurationSection getYamlConfiguration(String path, ConfigurationSection def) {
-        config.addDefault(path, def);
-        return config.getConfigurationSection(path);
     }
 }
