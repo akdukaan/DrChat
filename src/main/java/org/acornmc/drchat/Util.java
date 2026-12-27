@@ -1,10 +1,9 @@
 package org.acornmc.drchat;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextReplacementConfig;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -20,14 +19,13 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// Spigot doesn't have Adventure, so messages are sent as strings with color codes
+@SuppressWarnings("deprecation")
 public class Util {
+    static final boolean HAS_ADVENTURE = hasAdventure();
     private static final Pattern HEX_COLOR = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private static final Pattern LEGACY_CODE = Pattern.compile("&([0-9A-FK-ORXa-fk-orx])");
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
-            .character(LegacyComponentSerializer.SECTION_CHAR)
-            .hexColors()
-            .useUnusualXRepeatedCharacterHexFormat()
-            .build();
+    private static final Pattern PLACEHOLDER = Pattern.compile("%[a-z]+%");
 
     // Chat is handled on other threads, so these need to be thread safe
     private static final Set<UUID> staffchatToggled = ConcurrentHashMap.newKeySet();
@@ -36,6 +34,15 @@ public class Util {
     private static final Map<Object, Deque<RecentMessage>> recentMessages = new ConcurrentHashMap<>();
     private static final long SPLIT_SWEAR_MILLIS = 15_000;
     private static volatile boolean isChatFrozen = false;
+
+    private static boolean hasAdventure() {
+        try {
+            Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
+            return true;
+        } catch (ClassNotFoundException ex) {
+            return false;
+        }
+    }
 
     /**
      * Log a message to the console
@@ -70,13 +77,9 @@ public class Util {
     public static void send(CommandSender recipient, String message) {
         if (recipient != null) {
             for (String part : message.split("\n")) {
-                recipient.sendMessage(componentOf(part));
+                recipient.sendMessage(colorize(part));
             }
         }
-    }
-
-    public static Component componentOf(String string) {
-        return LEGACY.deserialize(colorize(string));
     }
 
     public static int countCaps(String string) {
@@ -200,13 +203,13 @@ public class Util {
     }
 
     private static void notifyStaff(String message) {
-        Bukkit.broadcast(Component.text(message, NamedTextColor.GRAY), "drchat.notify");
+        Bukkit.broadcast(ChatColor.GRAY + message, "drchat.notify");
     }
 
     public static void sendStaffchat(Player player, String message) {
         Bukkit.broadcast(formatStaffchat(
-                Config.MC_TO_MC_FORMAT.replace("%displayname%", LEGACY.serialize(player.displayName())),
-                componentOf(message),
+                Config.MC_TO_MC_FORMAT.replace("%displayname%", player.getDisplayName()),
+                colorize(message),
                 "%name%", player.getName()), "drchat.staffchat");
         if (DrChat.isDiscordSRVHooked()) {
             DiscordSRVHook.sendStaffchatMCToDiscord(player, message);
@@ -214,23 +217,56 @@ public class Util {
     }
 
     /**
+     * Broadcast a message with links after it
+     *
+     * @param links What to show for each URL
+     */
+    static void broadcastWithLinks(String text, Map<String, String> links, String permission) {
+        if (links.isEmpty()) {
+            Bukkit.broadcast(text, permission);
+            return;
+        }
+        if (HAS_ADVENTURE) {
+            PaperHook.broadcastWithLinks(text, links, permission);
+            return;
+        }
+        TextComponent component = new TextComponent(TextComponent.fromLegacyText(text));
+        links.forEach((url, label) -> {
+            TextComponent link = new TextComponent(label);
+            link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
+            component.addExtra(link);
+        });
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.hasPermission(permission)) player.spigot().sendMessage(component);
+        }
+        Bukkit.getConsoleSender().sendMessage(component.toLegacyText());
+    }
+
+    /**
      * Fill in a staffchat format. Color codes are only parsed in the format itself, not in what gets inserted.
      *
      * @param format       The format from the config
-     * @param message      What to replace %message% with
+     * @param message      What to replace %message% with. Can already be colorized.
      * @param placeholders Alternating placeholders and what to replace them with
+     * @return The colorized message
      */
-    static Component formatStaffchat(String format, Component message, String... placeholders) {
-        Map<String, Component> values = new HashMap<>();
+    static String formatStaffchat(String format, String message, String... placeholders) {
+        Map<String, String> values = new HashMap<>();
         values.put("%message%", message);
         for (int i = 0; i < placeholders.length; i += 2) {
-            values.put(placeholders[i], Component.text(placeholders[i + 1]));
+            values.put(placeholders[i], placeholders[i + 1]);
         }
         // Replace everything in one pass, so placeholders in what someone typed are left alone
-        return componentOf(format).replaceText(TextReplacementConfig.builder()
-                .match("%[a-z]+%")
-                .replacement((match, builder) -> values.getOrDefault(match.group(), builder.build()))
-                .build());
+        StringBuilder result = new StringBuilder();
+        Matcher matcher = PLACEHOLDER.matcher(colorize(format));
+        while (matcher.find()) {
+            matcher.appendReplacement(result, "");
+            String value = values.getOrDefault(matcher.group(), matcher.group());
+            // Colors in what gets inserted shouldn't affect the rest of the format
+            String colors = value.indexOf(ChatColor.COLOR_CHAR) == -1 ? "" : ChatColor.RESET + ChatColor.getLastColors(result.toString());
+            result.append(value).append(colors);
+        }
+        return matcher.appendTail(result).toString();
     }
 
     public static void toggleStaffchat(Player player) {

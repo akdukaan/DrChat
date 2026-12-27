@@ -157,6 +157,24 @@ class DiscordSRVHookTest {
         assertEquals("[Staff] alex > from a webhook", nextMessage(staff));
     }
 
+    @Test
+    void staffchatShowsAttachments() {
+        PlayerMock staff = server.addPlayer("Steve");
+        staff.setOp(true);
+        while (staff.nextComponentMessage() != null) ;
+        when(discordSRV.getDestinationTextChannelForGameChannelName("staff-chat")).thenReturn(channel);
+        when(member.getRoles()).thenReturn(List.of());
+        Message.Attachment attachment = mock(Message.Attachment.class);
+        when(attachment.getContentType()).thenReturn("image/png");
+        when(attachment.getUrl()).thenReturn("https://example.com/a.png");
+        when(message.getAttachments()).thenReturn(List.of(attachment));
+
+        assertTrue(send("look", "Alex", "x").isCancelled());
+        var sent = staff.nextComponentMessage();
+        assertEquals("[Staff] Alex > look <image/png>", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(sent));
+        assertTrue(sent.toString().contains("https://example.com/a.png"), sent.toString());
+    }
+
     private static String nextMessage(PlayerMock player) {
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                 .serialize(player.nextComponentMessage());
