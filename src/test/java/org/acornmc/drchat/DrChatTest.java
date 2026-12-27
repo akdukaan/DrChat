@@ -124,9 +124,28 @@ class DrChatTest {
 
     @Test
     void parsesColors() {
-        Component component = Util.componentOf("&#ed80a7hex &x&e&d&8&0&a&7legacy &lbold R&D &z");
-        assertEquals("hex legacy bold R &z", PlainTextComponentSerializer.plainText().serialize(component));
+        Util.send(player, "&#ed80a7hex &x&e&d&8&0&a&7legacy &lbold R&D &z");
+        assertEquals("hex legacy bold R &z\n", drain(player));
         assertEquals("\u00A7x\u00A7e\u00A7d\u00A78\u00A70\u00A7a\u00A77", Util.colorize("&#ed80a7"));
+    }
+
+    @Test
+    void staffchatColorsDoNotLeak() {
+        assertEquals("\u00A7x\u00A7e\u00A7d\u00A78\u00A70\u00A7a\u00A77\u00A7lAlex \u00A7chi\u00A7r\u00A7x\u00A7e\u00A7d\u00A78\u00A70\u00A7a\u00A77\u00A7l! %other% $1",
+                Util.formatStaffchat("&#ed80a7&l%name% %message%! %other% $1", Util.colorize("&chi"), "%name%", "Alex"));
+        // Placeholders and color codes in what gets inserted are left alone
+        assertEquals("&c%message%: %name% $1", Util.formatStaffchat("%name%: %message%", "%name% $1", "%name%", "&c%message%"));
+    }
+
+    @Test
+    void deathMessagesOnlyGoToThoseInvolved() {
+        PlayerMock other = server.addPlayer("Alex");
+        drain(player);
+        drain(other);
+        Config.HANDLE_DEATH_EVENTS = true;
+        player.setHealth(0);
+        assertNotEquals("", drain(player));
+        assertEquals("", drain(other));
     }
 
     @Test

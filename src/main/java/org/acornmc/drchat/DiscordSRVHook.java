@@ -13,14 +13,16 @@ import github.scarsz.discordsrv.dependencies.kyori.adventure.text.Component;
 import github.scarsz.discordsrv.dependencies.kyori.adventure.text.TextComponent;
 import github.scarsz.discordsrv.dependencies.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import github.scarsz.discordsrv.objects.managers.AccountLinkManager;
-import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -28,7 +30,7 @@ import java.util.UUID;
  * this class when {@link DrChat#isDiscordSRVHooked()} is true.
  * <p>
  * DiscordSRV ships its own relocated copy of Adventure. In this class, {@link Component} is that
- * copy, not the one Paper uses.
+ * copy, not the one Paper uses. Spigot doesn't have one, so don't use Paper's here.
  */
 public class DiscordSRVHook {
     private static final String STAFF_CHANNEL = "staff-chat";
@@ -224,18 +226,22 @@ public class DiscordSRVHook {
         Color color = roles.isEmpty() ? null : roles.get(0).getColor();
         String topRoleColor = color == null ? "&f" : String.format("&#%06x", color.getRGB() & 0xFFFFFF);
 
-        net.kyori.adventure.text.Component component = Util.formatStaffchat(
+        String text = Util.formatStaffchat(
                 Config.DISCORD_TO_MC_FORMAT.replace("%toprolecolor%", topRoleColor),
-                net.kyori.adventure.text.Component.text(message.getContentDisplay()),
-                "%name%", author.getName(),
-                "%nickname%", member == null ? author.getName() : member.getEffectiveName(),
-                "%toprole%", topRole);
+                withoutColors(message.getContentDisplay()),
+                "%name%", withoutColors(author.getName()),
+                "%nickname%", withoutColors(member == null ? author.getName() : member.getEffectiveName()),
+                "%toprole%", withoutColors(topRole));
+        Map<String, String> links = new LinkedHashMap<>();
         for (Message.Attachment attachment : message.getAttachments()) {
             String type = attachment.getContentType() == null ? "attachment" : attachment.getContentType();
-            component = component.append(net.kyori.adventure.text.Component.text(" <" + type + ">")
-                    .clickEvent(ClickEvent.openUrl(attachment.getUrl())));
+            links.put(attachment.getUrl(), " <" + type + ">");
         }
-        Bukkit.broadcast(component, "drchat.staffchat");
+        Util.broadcastWithLinks(text, links, "drchat.staffchat");
+    }
+
+    private static String withoutColors(String text) {
+        return text.replace(String.valueOf(ChatColor.COLOR_CHAR), "");
     }
 
     public static void sendStaffchatMCToDiscord(Player player, String message) {
