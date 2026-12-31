@@ -21,6 +21,7 @@ public class DrChat extends JavaPlugin {
         if (Config.ENABLE_BSTATS) {
             new Metrics(this, 8683);
         }
+        UpdateChecker.run(this, "drchat");
 
         Bukkit.getPluginManager().registerEvents(new ChatListener(), this);
         Bukkit.getPluginManager().registerEvents(new PlayerDeathListener(), this);
